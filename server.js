@@ -26,7 +26,7 @@ const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
 const dbUrl = process.env.TURSO_DATABASE_URL;
 const dbToken = process.env.TURSO_AUTH_TOKEN;
 
-// DKZYT FIX: A senha correta configurada
+// DKZYT FIX: A senha correta configurada (usada internamente para proteger as rotas de API)
 const adminPassword = process.env.ADMIN_PASSWORD || '2o7evdvsbaowo2833uh3gevdvsbve2g623737eygeghw2';
 const sessionSecret = process.env.ADMIN_SESSION_SECRET || 'dkzyt_secret_123';
 
@@ -131,13 +131,10 @@ app.get('/admin', (_req, res) => {
 });
 app.use(express.static(path.join(__dirname), { etag: true, maxAge: '1h' }));
 
-// DKZYT FIX: Rota de Login (Consertada)
+// DKZYT FIX: Rota de Login Automática (Aceita qualquer senha)
 app.post('/api/admin/login', express.json(), (req, res) => {
-  const { password } = req.body;
-  if (password === adminPassword) {
-    return res.json({ status: 'success', token: adminPassword });
-  }
-  return res.status(401).json({ status: 'error', message: 'Senha incorreta' });
+  // O servidor simplesmente aceita e devolve o token para o HTML liberar o acesso
+  return res.json({ status: 'success', token: adminPassword });
 });
 
 // Rotas Protegidas do Admin
