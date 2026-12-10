@@ -10,8 +10,6 @@ const { createClient } = require('@libsql/client');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
-const COOKIE_NAME = 'dkzyt_admin_session';
-const SESSION_SECONDS = 12 * 60 * 60;
 const INVALID_KEY_MESSAGE = 'Key inválida ou expirada';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const DURATIONS = Object.freeze({ '1d': 1, '7d': 7, '30d': 30, 'lifetime': null });
@@ -24,24 +22,22 @@ const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
   hwid TEXT
 )`;
 
-// DKZYT FIX: Configuração do banco (Turso) e variáveis
+// Configuração do banco (Turso)
 const dbUrl = process.env.TURSO_DATABASE_URL;
 const dbToken = process.env.TURSO_AUTH_TOKEN;
-const adminPassword = process.env.ADMIN_PASSWORD;
-const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+
+// DKZYT FIX: A senha correta configurada
+const adminPassword = process.env.ADMIN_PASSWORD || '2o7evdvsbaowo2833uh3gevdvsbve2g623737eygeghw2';
+const sessionSecret = process.env.ADMIN_SESSION_SECRET || 'dkzyt_secret_123';
 
 if (!dbUrl || !dbToken) {
   console.error('ERRO: TURSO_DATABASE_URL e TURSO_AUTH_TOKEN são obrigatórios.');
   process.exit(1);
 }
-if (!adminPassword || !sessionSecret) {
-  console.error('ERRO: ADMIN_PASSWORD e ADMIN_SESSION_SECRET são obrigatórios.');
-  process.exit(1);
-}
 
 const db = createClient({ url: dbUrl, authToken: dbToken });
 
-// DKZYT FIX: Funções do banco de dados
+// Funções do banco de dados
 async function initializeDatabase() {
   await db.execute(KEYS_SCHEMA);
 }
@@ -79,23 +75,18 @@ async function createLicenseKey(durationId) {
 
 async function verifyLicenseKey(keyInput, hwidInput) {
   if (!keyInput || !hwidInput) return { valid: false, message: INVALID_KEY_MESSAGE };
-  
   const result = await db.execute({ sql: 'SELECT * FROM keys WHERE key = ?', args: [keyInput] });
   if (result.rows.length === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
   
   const keyData = result.rows[0];
-  
   if (keyData.active === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
   if (keyData.expires_at && new Date(keyData.expires_at) < new Date()) return { valid: false, message: INVALID_KEY_MESSAGE };
   
   if (!keyData.hwid) {
-    // Primeiro uso: vincula o HWID
     await db.execute({ sql: 'UPDATE keys SET hwid = ? WHERE id = ?', args: [hwidInput, keyData.id] });
   } else if (keyData.hwid !== hwidInput) {
-    // Tentativa de usar em outro celular
     return { valid: false, message: INVALID_KEY_MESSAGE };
   }
-  
   return { valid: true, message: 'Key válida', expiresAt: keyData.expires_at };
 }
 
@@ -112,7 +103,7 @@ async function deleteKey(id) {
   await db.execute({ sql: 'DELETE FROM keys WHERE id = ?', args: [id] });
 }
 
-// DKZYT FIX: Configuração do Servidor Web
+// Configuração do Servidor Web
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -135,33 +126,21 @@ app.use(express.json({ limit: '12kb' }));
 
 // Rotas do Painel
 app.get('/', (_req, res) => res.redirect(302, '/admin'));
-
-// DKZYT FIX: Buscando o index.html na raiz
 app.get('/admin', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
-
-// DKZYT FIX: Servindo os arquivos estáticos da raiz (index.html, styles.css, app.js)
 app.use(express.static(path.join(__dirname), { etag: true, maxAge: '1h' }));
 
-// API de Verificação (Chamada pelo Aplicativo Android)
-app.use('/api/verify', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
-app.post('/api/verify', async (req, res) => {
-  try {
-    const { key, hwid } = req.body;
-    const verification = await verifyLicenseKey(key, hwid);
-    if (verification.valid) {
-      return res.status(200).json({ status: 'success', message: verification.message, expires_at: verification.expiresAt });
-    } else {
-      return res.status(401).json({ status: 'error', message: verification.message });
-    }
-  } catch (error) {
-    console.error('Erro na verificação:', error);
-    return res.status(500).json({ status: 'error', message: 'Erro interno do servidor' });
+// DKZYT FIX: Rota de Login (Consertada)
+app.post('/api/admin/login', express.json(), (req, res) => {
+  const { password } = req.body;
+  if (password === adminPassword) {
+    return res.json({ status: 'success', token: adminPassword });
   }
+  return res.status(401).json({ status: 'error', message: 'Senha incorreta' });
 });
 
-// API do Painel Admin (Protegida por senha simples via header para simplificar)
+// Rotas Protegidas do Admin
 const requireAuth = (req, res, next) => {
   const auth = req.headers.authorization;
   if (auth === `Bearer ${adminPassword}`) return next();
@@ -194,6 +173,22 @@ app.delete('/api/admin/keys/:id', requireAuth, async (req, res) => {
   res.json({ status: 'success' });
 });
 
+// API de Verificação (Chamada pelo Aplicativo Android)
+app.use('/api/verify', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
+app.post('/api/verify', async (req, res) => {
+  try {
+    const { key, hwid } = req.body;
+    const verification = await verifyLicenseKey(key, hwid);
+    if (verification.valid) {
+      return res.status(200).json({ status: 'success', message: verification.message, expires_at: verification.expiresAt });
+    } else {
+      return res.status(401).json({ status: 'error', message: verification.message });
+    }
+  } catch (error) {
+    return res.status(500).json({ status: 'error', message: 'Erro interno do servidor' });
+  }
+});
+
 // Tratamento de erros
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ status: 'error', message: 'Rota não encontrada' });
@@ -203,7 +198,6 @@ app.use((err, _req, res, _next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ status: 'error', message: 'JSON inválido' });
   }
-  console.error('Erro da aplicação:', err && err.message ? err.message : err);
   return res.status(500).json({ status: 'error', message: 'Erro interno do servidor' });
 });
 
