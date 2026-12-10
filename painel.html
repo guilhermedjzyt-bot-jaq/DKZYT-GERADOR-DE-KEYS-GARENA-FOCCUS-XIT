@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DKZYT | License Control</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: #080a09; color: #e0e0e0; min-height: 100vh; padding: 20px; display: flex; justify-content: center; }
+        
+        .main-container { width: 100%; max-width: 900px; }
+        
+        /* Header */
+        .top-bar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid #1a1f1a; margin-bottom: 30px; }
+        .logo-area { display: flex; align-items: center; gap: 12px; }
+        .logo-icon { background: #b4f57a; color: #000; width: 40px; height: 40px; border-radius: 8px; display: flex; justify-content: center; align-items: center; font-weight: 800; font-size: 1.2rem; }
+        .logo-text h1 { font-size: 1.1rem; color: #fff; font-weight: 700; letter-spacing: 1px; }
+        .logo-text span { font-size: 0.7rem; color: #7a8578; letter-spacing: 2px; text-transform: uppercase; }
+        .status-area { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #7a8578; text-transform: uppercase; letter-spacing: 1px; }
+        .status-dot { width: 6px; height: 6px; background: #b4f57a; border-radius: 50%; box-shadow: 0 0 8px #b4f57a; }
+
+        /* Login Box */
+        .login-box { background: #0f1310; border: 1px solid #1f261f; border-radius: 12px; padding: 30px; max-width: 400px; margin: 100px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .login-box h2 { font-size: 1.5rem; color: #fff; margin-bottom: 5px; }
+        .login-box p { color: #7a8578; font-size: 0.9rem; margin-bottom: 25px; }
+        
+        /* Inputs & Buttons */
+        label { display: block; font-size: 0.8rem; color: #7a8578; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        input, select { width: 100%; padding: 14px; background: #080a09; border: 1px solid #1f261f; color: #fff; border-radius: 8px; font-size: 1rem; margin-bottom: 20px; transition: 0.2s; }
+        input:focus, select:focus { border-color: #b4f57a; outline: none; }
+        
+        .btn { width: 100%; padding: 15px; background: #b4f57a; color: #000; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .btn:hover { background: #9ed466; }
+        .btn-outline { background: transparent; border: 1px solid #333; color: #fff; }
+        .btn-outline:hover { background: #1a1f1a; }
+
+        /* Dashboard */
+        .dashboard { display: none; }
+        
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: #0f1310; border: 1px solid #1f261f; padding: 20px; border-radius: 10px; }
+        .stat-card p { font-size: 0.75rem; color: #7a8578; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+        .stat-card h3 { font-size: 2rem; color: #fff; font-weight: 700; }
+        .stat-card.highlight h3 { color: #b4f57a; }
+
+        /* Generate Section */
+        .generate-section { background: #0f1310; border: 1px solid #1f261f; padding: 25px; border-radius: 12px; margin-bottom: 30px; }
+        .generate-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .generate-header h2 { font-size: 1.2rem; color: #fff; }
+        .generate-header p { font-size: 0.75rem; color: #7a8578; text-transform: uppercase; margin-bottom: 5px; }
+        .generate-form { display: flex; gap: 15px; align-items: flex-end; }
+        .generate-form .input-group { flex: 1; margin: 0; }
+        .generate-form button { width: auto; padding: 14px 30px; margin: 0; }
+
+        /* Key List */
+        .list-section { background: #0f1310; border: 1px solid #1f261f; padding: 25px; border-radius: 12px; }
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .list-header h2 { font-size: 1.2rem; color: #fff; }
+        .btn-refresh { background: transparent; border: 1px solid #333; color: #b4f57a; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+        
+        .empty-state { text-align: center; color: #555; font-size: 0.9rem; padding: 40px 0; border: 1px dashed #1f261f; border-radius: 8px; }
+        
+        .key-item { display: flex; justify-content: space-between; align-items: center; background: #080a09; border: 1px solid #1f261f; padding: 15px; border-radius: 8px; margin-bottom: 10px; }
+        .key-info h4 { font-size: 1rem; color: #b4f57a; letter-spacing: 1px; margin-bottom: 4px; }
+        .key-info p { font-size: 0.75rem; color: #7a8578; }
+        .key-actions { display: flex; gap: 8px; }
+        .btn-sm { padding: 8px 12px; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+        .btn-toggle { background: #333; color: #fff; }
+        .btn-toggle.on { background: #b4f57a; color: #000; }
+        .btn-delete { background: #ff3b3b; color: #fff; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <!-- Header -->
+    <div class="top-bar">
+        <div class="logo-area">
+            <div class="logo-icon">D</div>
+            <div class="logo-text">
+                <h1>DKZYT</h1>
+                <span>License Control</span>
+            </div>
+        </div>
+        <div class="status-area">
+            <div class="status-dot"></div> Painel Admin
+        </div>
+    </div>
+
+    <!-- Tela de Login -->
+    <div id="login-screen" class="login-box">
+        <h2>Chaves sob controle.</h2>
+        <p>Entre para administrar as licenças do seu aplicativo.</p>
+        
+        <label>Senha de administrador</label>
+        <input type="password" id="admin-pass" placeholder="••••••••••••">
+        
+        <button class="btn" onclick="login()">Entrar no painel →</button>
+        <p id="login-error" style="color: #ff3b3b; font-size: 0.8rem; text-align: center; margin-top: 15px;"></p>
+    </div>
+
+    <!-- Painel Principal -->
+    <div id="dashboard-screen" class="dashboard">
+        
+        <div class="stats-row">
+            <div class="stat-card">
+                <p>Total de Keys</p>
+                <h3 id="stat-total">0</h3>
+            </div>
+            <div class="stat-card highlight">
+                <p>Ativas</p>
+                <h3 id="stat-active">0</h3>
+            </div>
+            <div class="stat-card">
+                <p>Desativadas</p>
+                <h3 id="stat-inactive">0</h3>
+            </div>
+        </div>
+
+        <div class="generate-section">
+            <div class="generate-header">
+                <div>
+                    <p>Nova Licença</p>
+                    <h2>Gerar uma Key</h2>
+                </div>
+                <div style="color: #b4f57a; font-size: 1.5rem;">⚡</div>
+            </div>
+            <div class="generate-form">
+                <div class="input-group">
+                    <label>Duração</label>
+                    <input type="text" id="duration-input" placeholder="Ex: 1d, 12h, lifetime">
+                </div>
+                <button class="btn" onclick="generateKey()">+ Gerar Key</button>
+            </div>
+        </div>
+
+        <div class="list-section">
+            <div class="list-header">
+                <h2>Suas Keys</h2>
+                <button class="btn-refresh" onclick="loadKeys()">↻ Atualizar</button>
+            </div>
+            <div id="keys-list">
+                <!-- As keys vão aparecer aqui -->
+                <div class="empty-state">As Keys são vinculadas ao primeiro dispositivo que validar a licença.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // A sua senha real
+    const ADMIN_PASS = "2o7evdvsbaowo2833uh3gevdvsbve2g623737eygeghw2";
+    const API_URL = window.location.origin;
+    let token = "";
+
+    function login() {
+        const pass = document.getElementById('admin-pass').value;
+        if (pass === ADMIN_PASS) {
+            token = pass;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('dashboard-screen').style.display = 'block';
+            loadKeys();
+        } else {
+            document.getElementById('login-error').innerText = "Senha incorreta.";
+        }
+    }
+
+    async function generateKey() {
+        const rawDuration = document.getElementById('duration-input').value.trim();
+        let durationId = '1d'; 
+
+        if (rawDuration.toLowerCase() === 'lifetime' || rawDuration === '0') {
+            durationId = 'lifetime';
+        } else {
+            const num = parseFloat(rawDuration);
+            if (!isNaN(num)) {
+                if (rawDuration.includes('h')) {
+                    const hours = parseFloat(rawDuration);
+                    durationId = (hours / 24) + 'd';
+                } else {
+                    durationId = num + 'd';
+                }
+            }
+        }
+
+        const res = await fetch(`${API_URL}/api/admin/keys`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ duration: durationId })
+        });
+        
+        if (res.ok) {
+            document.getElementById('duration-input').value = '';
+            loadKeys();
+        } else {
+            alert('Erro ao gerar a Key. Verifique a duração.');
+        }
+    }
+
+    async function loadKeys() {
+        const res = await fetch(`${API_URL}/api/admin/keys`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (data.status === 'success') {
+            const list = document.getElementById('keys-list');
+            let activeCount = 0;
+            let inactiveCount = 0;
+
+            if (data.keys.length === 0) {
+                list.innerHTML = '<div class="empty-state">Nenhuma Key criada ainda.</div>';
+            } else {
+                list.innerHTML = '';
+                data.keys.forEach(k => {
+                    if (k.active === 1) activeCount++;
+                    else inactiveCount++;
+
+                    const expiracao = k.expires_at ? new Date(k.expires_at).toLocaleString('pt-BR') : 'Vitalícia';
+                    const hwidStatus = k.hwid ? '✅ Sim' : '❌ Não acessada';
+
+                    list.innerHTML += `
+                        <div class="key-item">
+                            <div class="key-info">
+                                <h4>${k.key}</h4>
+                                <p>Expira: ${expiracao} | Acessada: ${hwidStatus}</p>
+                            </div>
+                            <div class="key-actions">
+                                <button class="btn-sm btn-toggle ${k.active === 1 ? 'on' : ''}" onclick="toggleKey(${k.id}, ${k.active})">
+                                    ${k.active === 1 ? 'Desativar' : 'Ativar'}
+                                </button>
+                                <button class="btn-sm btn-delete" onclick="deleteKey(${k.id})">Excluir</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            document.getElementById('stat-total').innerText = data.keys.length;
+            document.getElementById('stat-active').innerText = activeCount;
+            document.getElementById('stat-inactive').innerText = inactiveCount;
+        }
+    }
+
+    async function toggleKey(id, currentStatus) {
+        const newStatus = currentStatus === 1 ? 0 : 1;
+        await fetch(`${API_URL}/api/admin/keys/${id}/toggle`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ active: newStatus })
+        });
+        loadKeys();
+    }
+
+    async function deleteKey(id) {
+        if(confirm('Tem certeza que deseja apagar esta Key permanentemente?')) {
+            await fetch(`${API_URL}/api/admin/keys/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            loadKeys();
+        }
+    }
+</script>
+</body>
+  </html>
