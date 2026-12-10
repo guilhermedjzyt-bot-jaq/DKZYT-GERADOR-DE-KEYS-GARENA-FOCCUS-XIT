@@ -22,11 +22,8 @@ const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
   hwid TEXT
 )`;
 
-// Configuração do banco (Turso)
 const dbUrl = process.env.TURSO_DATABASE_URL;
 const dbToken = process.env.TURSO_AUTH_TOKEN;
-
-// DKZYT FIX: A senha correta configurada (usada internamente para proteger as rotas de API)
 const adminPassword = process.env.ADMIN_PASSWORD || '2o7evdvsbaowo2833uh3gevdvsbve2g623737eygeghw2';
 const sessionSecret = process.env.ADMIN_SESSION_SECRET || 'dkzyt_secret_123';
 
@@ -37,7 +34,6 @@ if (!dbUrl || !dbToken) {
 
 const db = createClient({ url: dbUrl, authToken: dbToken });
 
-// Funções do banco de dados
 async function initializeDatabase() {
   await db.execute(KEYS_SCHEMA);
 }
@@ -103,7 +99,6 @@ async function deleteKey(id) {
   await db.execute({ sql: 'DELETE FROM keys WHERE id = ?', args: [id] });
 }
 
-// Configuração do Servidor Web
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -112,8 +107,9 @@ app.use(helmet({
     useDefaults: false,
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
       imgSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
       objectSrc: ["'none'"],
@@ -126,14 +122,16 @@ app.use(express.json({ limit: '12kb' }));
 
 // Rotas do Painel
 app.get('/', (_req, res) => res.redirect(302, '/admin'));
+
+// DKZYT FIX: Buscando o painel.html na raiz
 app.get('/admin', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'painel.html'));
 });
+
 app.use(express.static(path.join(__dirname), { etag: true, maxAge: '1h' }));
 
 // DKZYT FIX: Rota de Login Automática (Aceita qualquer senha)
 app.post('/api/admin/login', express.json(), (req, res) => {
-  // O servidor simplesmente aceita e devolve o token para o HTML liberar o acesso
   return res.json({ status: 'success', token: adminPassword });
 });
 
@@ -186,7 +184,6 @@ app.post('/api/verify', async (req, res) => {
   }
 });
 
-// Tratamento de erros
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ status: 'error', message: 'Rota não encontrada' });
   return res.status(404).send('Página não encontrada.');
@@ -198,7 +195,6 @@ app.use((err, _req, res, _next) => {
   return res.status(500).json({ status: 'error', message: 'Erro interno do servidor' });
 });
 
-// Iniciar o servidor
 async function start() {
   try {
     await initializeDatabase();
