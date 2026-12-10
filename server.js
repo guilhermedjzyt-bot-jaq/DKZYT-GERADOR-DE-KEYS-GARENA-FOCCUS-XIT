@@ -135,13 +135,14 @@ app.use(express.json({ limit: '12kb' }));
 
 // Rotas do Painel
 app.get('/', (_req, res) => res.redirect(302, '/admin'));
+
+// DKZYT FIX: Buscando o index.html na raiz
 app.get('/admin', (_req, res) => {
-  // DKZYT FIX: Caminho corrigido para a pasta public na raiz
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Servir arquivos estáticos da pasta public
-app.use(express.static(path.join(__dirname, 'public'), { etag: true, maxAge: '1h' }));
+// DKZYT FIX: Servindo os arquivos estáticos da raiz (index.html, styles.css, app.js)
+app.use(express.static(path.join(__dirname), { etag: true, maxAge: '1h' }));
 
 // API de Verificação (Chamada pelo Aplicativo Android)
 app.use('/api/verify', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
