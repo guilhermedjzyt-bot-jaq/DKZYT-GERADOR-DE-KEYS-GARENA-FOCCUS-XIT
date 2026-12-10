@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101410">
+  <title>DKZYT Keys | Painel</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="DKZYT Keys, início">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span><strong>DKZYT</strong><small>LICENSE CONTROL</small></span>
+      </a>
+      <span class="secure-label"><span class="pulse"></span> PAINEL ADMIN</span>
+    </header>
+
+    <section id="login-view" class="login-wrap" hidden>
+      <div class="panel login-panel">
+        <p class="eyebrow">ACESSO RESTRITO</p>
+        <h1>Chaves sob controle.</h1>
+        <p class="muted">Entre para administrar as licenças do seu aplicativo.</p>
+        <form id="login-form" class="stack">
+          <label for="admin-password">Senha de administrador</label>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+          <button class="button primary full" type="submit">Entrar no painel <span aria-hidden="true">→</span></button>
+          <p id="login-message" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="admin-view" hidden>
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CENTRAL DE LICENÇAS</p>
+          <h1>Gerenciar Keys</h1>
+          <p class="muted">Gere acessos e acompanhe o estado de cada licença.</p>
+        </div>
+        <button id="logout-button" class="button secondary" type="button">Sair</button>
+      </div>
+
+      <section class="summary panel" aria-label="Resumo de chaves">
+        <div><span class="summary-label">TOTAL DE KEYS</span><strong id="total-count">0</strong></div>
+        <div><span class="summary-label">ATIVAS</span><strong id="active-count" class="green-text">0</strong></div>
+        <div><span class="summary-label">DESATIVADAS</span><strong id="inactive-count" class="red-text">0</strong></div>
+      </section>
+
+      <section class="panel generator">
+        <div class="section-title">
+          <div><p class="eyebrow">NOVA LICENÇA</p><h2>Gerar uma Key</h2></div>
+          <span class="key-glyph" aria-hidden="true">⌁</span>
+        </div>
+        <form id="generate-form" class="generate-row">
+          <label class="duration-field" for="duration">Duração
+            <select id="duration" name="duration">
+              <option value="1d">1 dia</option>
+              <option value="7d">7 dias</option>
+              <option value="30d">30 dias</option>
+              <option value="lifetime">Vitalícia</option>
+            </select>
+          </label>
+          <button class="button primary" type="submit">＋ Gerar Key</button>
+        </form>
+        <div id="new-key-box" class="new-key-box" hidden>
+          <div><span class="summary-label">KEY CRIADA</span><code id="new-key-value"></code></div>
+          <button id="copy-key-button" class="button secondary" type="button">Copiar</button>
+        </div>
+        <p id="admin-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="keys-section">
+        <div class="list-heading">
+          <div><p class="eyebrow">REGISTRO</p><h2>Suas Keys</h2></div>
+          <button id="refresh-button" class="icon-button" type="button" aria-label="Atualizar lista" title="Atualizar">↻</button>
+        </div>
+        <div id="keys-list" class="keys-list" aria-live="polite"></div>
+        <div id="empty-state" class="panel empty-state" hidden>
+          <span class="empty-icon" aria-hidden="true">⌁</span>
+          <strong>Nenhuma Key por enquanto</strong>
+          <p class="muted">Gere sua primeira licença acima para começar.</p>
+        </div>
+      </section>
+      <footer class="footer-note">As Keys são vinculadas ao primeiro dispositivo que validar a licença.</footer>
+    </section>
+  </main>
+</body>
+</html>

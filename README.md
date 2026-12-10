@@ -1,1 +1,1 @@
-# DKZYT-GERADOR-DE-KEYS-GARENA-FOCCUS-XIT
+Esta pasta contém os arquivos estáticos do painel administrativo (index.html, app.js e styles.css). O servidor monolítico na raiz serve estes arquivos por `/admin`; mantenha a pasta `public/` e seus caminhos ao enviar ao GitHub.
