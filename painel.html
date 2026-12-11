@@ -28,13 +28,11 @@
         
         /* Inputs & Buttons */
         label { display: block; font-size: 0.8rem; color: #7a8578; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-        input, select { width: 100%; padding: 14px; background: #080a09; border: 1px solid #1f261f; color: #fff; border-radius: 8px; font-size: 1rem; margin-bottom: 20px; transition: 0.2s; }
-        input:focus, select:focus { border-color: #b4f57a; outline: none; }
+        input, select { width: 100%; padding: 14px; background: #080a09; border: 1px solid #1f261f; color: #fff; border-radius: 8px; font-size: 1rem; margin-bottom: 20px; transition: 0.2s; outline: none; }
+        input:focus, select:focus { border-color: #b4f57a; }
         
         .btn { width: 100%; padding: 15px; background: #b4f57a; color: #000; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; }
         .btn:hover { background: #9ed466; }
-        .btn-outline { background: transparent; border: 1px solid #333; color: #fff; }
-        .btn-outline:hover { background: #1a1f1a; }
 
         /* Dashboard */
         .dashboard { display: none; }
@@ -50,10 +48,11 @@
         .generate-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
         .generate-header h2 { font-size: 1.2rem; color: #fff; }
         .generate-header p { font-size: 0.75rem; color: #7a8578; text-transform: uppercase; margin-bottom: 5px; }
-        .generate-form { display: flex; gap: 15px; align-items: flex-end; }
-        .generate-form .input-group { flex: 1; margin: 0; }
-        .generate-form button { width: auto; padding: 14px 30px; margin: 0; }
-
+        
+        .generate-form { display: flex; flex-direction: column; gap: 15px; }
+        .select-group { display: flex; gap: 10px; }
+        .select-group select { flex: 1; margin: 0; }
+        
         /* Key List */
         .list-section { background: #0f1310; border: 1px solid #1f261f; padding: 25px; border-radius: 12px; }
         .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
@@ -127,11 +126,25 @@
                 </div>
                 <div style="color: #b4f57a; font-size: 1.5rem;">⚡</div>
             </div>
+            
             <div class="generate-form">
-                <div class="input-group">
-                    <label>Duração</label>
-                    <input type="text" id="duration-input" placeholder="Ex: 1d, 12h, lifetime">
+                <div class="select-group">
+                    <div style="flex:1;">
+                        <label>Tipo de Duração</label>
+                        <select id="duration-type" onchange="updateDurationOptions()">
+                            <option value="hours">Horas</option>
+                            <option value="days">Dias</option>
+                            <option value="lifetime">Permanente</option>
+                        </select>
+                    </div>
+                    <div style="flex:1;" id="duration-value-container">
+                        <label>Quantidade</label>
+                        <select id="duration-value">
+                            <!-- Opções preenchidas via JavaScript -->
+                        </select>
+                    </div>
                 </div>
+                
                 <button class="btn" onclick="generateKey()">+ Gerar Key</button>
             </div>
         </div>
@@ -142,7 +155,6 @@
                 <button class="btn-refresh" onclick="loadKeys()">↻ Atualizar</button>
             </div>
             <div id="keys-list">
-                <!-- As keys vão aparecer aqui -->
                 <div class="empty-state">As Keys são vinculadas ao primeiro dispositivo que validar a licença.</div>
             </div>
         </div>
@@ -154,6 +166,32 @@
     const ADMIN_PASS = "2o7evdvsbaowo2833uh3gevdvsbve2g623737eygeghw2";
     const API_URL = window.location.origin;
     let token = "";
+
+    // Preenche as opções de horas e dias
+    function updateDurationOptions() {
+        const type = document.getElementById('duration-type').value;
+        const selectValue = document.getElementById('duration-value');
+        const containerValue = document.getElementById('duration-value-container');
+        
+        selectValue.innerHTML = '';
+
+        if (type === 'hours') {
+            containerValue.style.display = 'block';
+            for (let i = 1; i <= 15; i++) {
+                selectValue.innerHTML += `<option value="${i}h">${i} Hora${i > 1 ? 's' : ''}</option>`;
+            }
+        } else if (type === 'days') {
+            containerValue.style.display = 'block';
+            for (let i = 1; i <= 369; i++) {
+                selectValue.innerHTML += `<option value="${i}d">${i} Dia${i > 1 ? 's' : ''}</option>`;
+            }
+        } else {
+            containerValue.style.display = 'none'; // Esconde o seletor se for permanente
+        }
+    }
+
+    // Chama a função uma vez para iniciar com as horas
+    updateDurationOptions();
 
     function login() {
         const pass = document.getElementById('admin-pass').value;
@@ -168,21 +206,14 @@
     }
 
     async function generateKey() {
-        const rawDuration = document.getElementById('duration-input').value.trim();
-        let durationId = '1d'; 
+        const type = document.getElementById('duration-type').value;
+        let durationId = '1d';
 
-        if (rawDuration.toLowerCase() === 'lifetime' || rawDuration === '0') {
+        if (type === 'lifetime') {
             durationId = 'lifetime';
         } else {
-            const num = parseFloat(rawDuration);
-            if (!isNaN(num)) {
-                if (rawDuration.includes('h')) {
-                    const hours = parseFloat(rawDuration);
-                    durationId = (hours / 24) + 'd';
-                } else {
-                    durationId = num + 'd';
-                }
-            }
+            durationId = document.getElementById('duration-value').value;
+            // O servidor converte 'Xh' para dias (ex: 1h = 0.0416d)
         }
 
         const res = await fetch(`${API_URL}/api/admin/keys`, {
@@ -192,7 +223,6 @@
         });
         
         if (res.ok) {
-            document.getElementById('duration-input').value = '';
             loadKeys();
         } else {
             alert('Erro ao gerar a Key. Verifique a duração.');
@@ -218,7 +248,7 @@
                     if (k.active === 1) activeCount++;
                     else inactiveCount++;
 
-                    const expiracao = k.expires_at ? new Date(k.expires_at).toLocaleString('pt-BR') : 'Vitalícia';
+                    const expiracao = k.expires_at ? new Date(k.expires_at).toLocaleString('pt-BR') : 'Permanente';
                     const hwidStatus = k.hwid ? '✅ Sim' : '❌ Não acessada';
 
                     list.innerHTML += `
@@ -265,4 +295,4 @@
     }
 </script>
 </body>
-  </html>
+</html>
