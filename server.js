@@ -12,7 +12,6 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const INVALID_KEY_MESSAGE = 'Key inválida ou expirada';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const DURATIONS = Object.freeze({ '1d': 1, '7d': 7, '30d': 30, 'lifetime': null });
 const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   key TEXT NOT NULL UNIQUE,
@@ -20,7 +19,7 @@ const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
   created_at TEXT NOT NULL,
   expires_at TEXT,
   hwid TEXT,
-  duration_days REAL
+  duration_ms REAL
 )`;
 
 const dbUrl = process.env.TURSO_DATABASE_URL;
@@ -36,23 +35,27 @@ if (!dbUrl || !dbToken) {
 const db = createClient({ url: dbUrl, authToken: dbToken });
 
 async function initializeDatabase() {
-  // Tenta adicionar a coluna duration_days caso o banco já exista e não tenha ela
   try {
-    await db.execute('ALTER TABLE keys ADD COLUMN duration_days REAL');
-  } catch (e) {
-    // Ignora se a coluna já existir
-  }
+    await db.execute('ALTER TABLE keys ADD COLUMN duration_ms REAL');
+  } catch (e) {}
   await db.execute(KEYS_SCHEMA);
 }
 
 async function createLicenseKey(durationId) {
-  let daysCalc = DURATIONS[durationId];
-  if (daysCalc === undefined && durationId.includes('h')) {
-      const hours = parseFloat(durationId);
-      daysCalc = hours / 24;
+  let durationMs = null;
+
+  // DKZYT FIX: Cálculo em milissegundos para precisão exata de horas e dias
+  if (durationId === 'lifetime') {
+    durationMs = null;
+  } else if (durationId.includes('h')) {
+    const hours = parseFloat(durationId);
+    durationMs = hours * 60 * 60 * 1000; // 1 hora em ms
+  } else if (durationId.includes('d')) {
+    const days = parseFloat(durationId);
+    durationMs = days * 24 * 60 * 60 * 1000; // 1 dia em ms
+  } else {
+    throw new Error('Duração inválida');
   }
-  
-  if (daysCalc === undefined) throw new Error('Duração inválida');
 
   let key;
   let isUnique = false;
@@ -68,12 +71,12 @@ async function createLicenseKey(durationId) {
 
   const now = new Date().toISOString();
   
-  // DKZYT FIX: A data de expiração NASCE NULA. O tempo só começa a contar no primeiro acesso.
+  // A data de expiração nasce nula, o contador começa no primeiro uso
   let expiresAt = null; 
 
   await db.execute({
-    sql: 'INSERT INTO keys (key, active, created_at, expires_at, duration_days) VALUES (?, 1, ?, ?, ?)',
-    args: [key, now, expiresAt, daysCalc]
+    sql: 'INSERT INTO keys (key, active, created_at, expires_at, duration_ms) VALUES (?, 1, ?, ?, ?)',
+    args: [key, now, expiresAt, durationMs]
   });
   return { key, expiresAt };
 }
@@ -86,26 +89,23 @@ async function verifyLicenseKey(keyInput, hwidInput) {
   
   const keyData = result.rows[0];
   
-  // 1. Verifica se está desativada
   if (keyData.active === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
   
-  // 2. DKZYT FIX: Se tem data de expiração, verifica se expirou
+  // Verifica se a data de expiração já passou
   if (keyData.expires_at && new Date(keyData.expires_at) < new Date()) {
     await db.execute({ sql: 'UPDATE keys SET active = 0 WHERE id = ?', args: [keyData.id] });
     return { valid: false, message: INVALID_KEY_MESSAGE };
   }
   
-  // 3. Trava de HWID e Início do Tempo
+  // Primeiro acesso: inicia o contador
   if (!keyData.hwid) {
-    // Primeiro acesso! Agora sim vamos calcular a expiração
     let newExpiresAt = null;
-    if (keyData.duration_days !== null) {
+    if (keyData.duration_ms !== null) {
       const expDate = new Date();
-      expDate.setDate(expDate.getDate() + keyData.duration_days);
+      expDate.setTime(expDate.getTime() + keyData.duration_ms); // Soma exata em MS
       newExpiresAt = expDate.toISOString();
     }
     
-    // Salva o HWID e a nova data de expiração
     await db.execute({ 
       sql: 'UPDATE keys SET hwid = ?, expires_at = ? WHERE id = ?', 
       args: [hwidInput, newExpiresAt, keyData.id] 
@@ -190,10 +190,7 @@ app.patch('/api/admin/keys/:id/toggle', requireAuth, async (req, res) => {
   res.json({ status: 'success' });
 });
 
-app.delete('/api/admin/keys/:id', async (req, res) => {
-  // Adicionado requireAuth manual para testar
-  const auth = req.headers.authorization;
-  if (auth !== `Bearer ${adminPassword}`) return res.status(401).json({ status: 'error', message: 'Não autorizado' });
+app.delete('/api/admin/keys/:id', requireAuth, async (req, res) => {
   await deleteKey(req.params.id);
   res.json({ status: 'success' });
 });
