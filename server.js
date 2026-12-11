@@ -19,7 +19,8 @@ const KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS keys (
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   created_at TEXT NOT NULL,
   expires_at TEXT,
-  hwid TEXT
+  hwid TEXT,
+  duration_days REAL
 )`;
 
 const dbUrl = process.env.TURSO_DATABASE_URL;
@@ -35,14 +36,18 @@ if (!dbUrl || !dbToken) {
 const db = createClient({ url: dbUrl, authToken: dbToken });
 
 async function initializeDatabase() {
+  // Tenta adicionar a coluna duration_days caso o banco já exista e não tenha ela
+  try {
+    await db.execute('ALTER TABLE keys ADD COLUMN duration_days REAL');
+  } catch (e) {
+    // Ignora se a coluna já existir
+  }
   await db.execute(KEYS_SCHEMA);
 }
 
 async function createLicenseKey(durationId) {
-  const days = DURATIONS[durationId];
-  // Se não for um dia fixo (ex: lifetime), calcula as horas
-  let daysCalc = days;
-  if (days === undefined && durationId.includes('h')) {
+  let daysCalc = DURATIONS[durationId];
+  if (daysCalc === undefined && durationId.includes('h')) {
       const hours = parseFloat(durationId);
       daysCalc = hours / 24;
   }
@@ -62,16 +67,13 @@ async function createLicenseKey(durationId) {
   }
 
   const now = new Date().toISOString();
-  let expiresAt = null;
-  if (daysCalc !== null) {
-    const expDate = new Date();
-    expDate.setDate(expDate.getDate() + daysCalc);
-    expiresAt = expDate.toISOString();
-  }
+  
+  // DKZYT FIX: A data de expiração NASCE NULA. O tempo só começa a contar no primeiro acesso.
+  let expiresAt = null; 
 
   await db.execute({
-    sql: 'INSERT INTO keys (key, active, created_at, expires_at) VALUES (?, 1, ?, ?)',
-    args: [key, now, expiresAt]
+    sql: 'INSERT INTO keys (key, active, created_at, expires_at, duration_days) VALUES (?, 1, ?, ?, ?)',
+    args: [key, now, expiresAt, daysCalc]
   });
   return { key, expiresAt };
 }
@@ -84,19 +86,32 @@ async function verifyLicenseKey(keyInput, hwidInput) {
   
   const keyData = result.rows[0];
   
-  // 1. Verifica se já está desativada manualmente
+  // 1. Verifica se está desativada
   if (keyData.active === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
   
-  // 2. DKZYT FIX: Inteligência de Expiração Automática
+  // 2. DKZYT FIX: Se tem data de expiração, verifica se expirou
   if (keyData.expires_at && new Date(keyData.expires_at) < new Date()) {
-    // Se expirou, desativa no banco automaticamente
     await db.execute({ sql: 'UPDATE keys SET active = 0 WHERE id = ?', args: [keyData.id] });
     return { valid: false, message: INVALID_KEY_MESSAGE };
   }
   
-  // 3. Trava de HWID
+  // 3. Trava de HWID e Início do Tempo
   if (!keyData.hwid) {
-    await db.execute({ sql: 'UPDATE keys SET hwid = ? WHERE id = ?', args: [hwidInput, keyData.id] });
+    // Primeiro acesso! Agora sim vamos calcular a expiração
+    let newExpiresAt = null;
+    if (keyData.duration_days !== null) {
+      const expDate = new Date();
+      expDate.setDate(expDate.getDate() + keyData.duration_days);
+      newExpiresAt = expDate.toISOString();
+    }
+    
+    // Salva o HWID e a nova data de expiração
+    await db.execute({ 
+      sql: 'UPDATE keys SET hwid = ?, expires_at = ? WHERE id = ?', 
+      args: [hwidInput, newExpiresAt, keyData.id] 
+    });
+    
+    return { valid: true, message: 'Key válida', expiresAt: newExpiresAt };
   } else if (keyData.hwid !== hwidInput) {
     return { valid: false, message: INVALID_KEY_MESSAGE };
   }
@@ -175,7 +190,10 @@ app.patch('/api/admin/keys/:id/toggle', requireAuth, async (req, res) => {
   res.json({ status: 'success' });
 });
 
-app.delete('/api/admin/keys/:id', requireAuth, async (req, res) => {
+app.delete('/api/admin/keys/:id', async (req, res) => {
+  // Adicionado requireAuth manual para testar
+  const auth = req.headers.authorization;
+  if (auth !== `Bearer ${adminPassword}`) return res.status(401).json({ status: 'error', message: 'Não autorizado' });
   await deleteKey(req.params.id);
   res.json({ status: 'success' });
 });
