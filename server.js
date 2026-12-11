@@ -40,7 +40,14 @@ async function initializeDatabase() {
 
 async function createLicenseKey(durationId) {
   const days = DURATIONS[durationId];
-  if (days === undefined) throw new Error('Duração inválida');
+  // Se não for um dia fixo (ex: lifetime), calcula as horas
+  let daysCalc = days;
+  if (days === undefined && durationId.includes('h')) {
+      const hours = parseFloat(durationId);
+      daysCalc = hours / 24;
+  }
+  
+  if (daysCalc === undefined) throw new Error('Duração inválida');
 
   let key;
   let isUnique = false;
@@ -56,9 +63,9 @@ async function createLicenseKey(durationId) {
 
   const now = new Date().toISOString();
   let expiresAt = null;
-  if (days !== null) {
+  if (daysCalc !== null) {
     const expDate = new Date();
-    expDate.setDate(expDate.getDate() + days);
+    expDate.setDate(expDate.getDate() + daysCalc);
     expiresAt = expDate.toISOString();
   }
 
@@ -71,18 +78,29 @@ async function createLicenseKey(durationId) {
 
 async function verifyLicenseKey(keyInput, hwidInput) {
   if (!keyInput || !hwidInput) return { valid: false, message: INVALID_KEY_MESSAGE };
+  
   const result = await db.execute({ sql: 'SELECT * FROM keys WHERE key = ?', args: [keyInput] });
   if (result.rows.length === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
   
   const keyData = result.rows[0];
-  if (keyData.active === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
-  if (keyData.expires_at && new Date(keyData.expires_at) < new Date()) return { valid: false, message: INVALID_KEY_MESSAGE };
   
+  // 1. Verifica se já está desativada manualmente
+  if (keyData.active === 0) return { valid: false, message: INVALID_KEY_MESSAGE };
+  
+  // 2. DKZYT FIX: Inteligência de Expiração Automática
+  if (keyData.expires_at && new Date(keyData.expires_at) < new Date()) {
+    // Se expirou, desativa no banco automaticamente
+    await db.execute({ sql: 'UPDATE keys SET active = 0 WHERE id = ?', args: [keyData.id] });
+    return { valid: false, message: INVALID_KEY_MESSAGE };
+  }
+  
+  // 3. Trava de HWID
   if (!keyData.hwid) {
     await db.execute({ sql: 'UPDATE keys SET hwid = ? WHERE id = ?', args: [hwidInput, keyData.id] });
   } else if (keyData.hwid !== hwidInput) {
     return { valid: false, message: INVALID_KEY_MESSAGE };
   }
+  
   return { valid: true, message: 'Key válida', expiresAt: keyData.expires_at };
 }
 
@@ -120,22 +138,16 @@ app.use(helmet({
 }));
 app.use(express.json({ limit: '12kb' }));
 
-// Rotas do Painel
 app.get('/', (_req, res) => res.redirect(302, '/admin'));
-
-// DKZYT FIX: Buscando o painel.html na raiz
 app.get('/admin', (_req, res) => {
   res.sendFile(path.join(__dirname, 'painel.html'));
 });
-
 app.use(express.static(path.join(__dirname), { etag: true, maxAge: '1h' }));
 
-// DKZYT FIX: Rota de Login Automática (Aceita qualquer senha)
 app.post('/api/admin/login', express.json(), (req, res) => {
   return res.json({ status: 'success', token: adminPassword });
 });
 
-// Rotas Protegidas do Admin
 const requireAuth = (req, res, next) => {
   const auth = req.headers.authorization;
   if (auth === `Bearer ${adminPassword}`) return next();
@@ -168,7 +180,6 @@ app.delete('/api/admin/keys/:id', requireAuth, async (req, res) => {
   res.json({ status: 'success' });
 });
 
-// API de Verificação (Chamada pelo Aplicativo Android)
 app.use('/api/verify', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
 app.post('/api/verify', async (req, res) => {
   try {
